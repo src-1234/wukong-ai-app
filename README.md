@@ -1,55 +1,30 @@
 # 悟空 · AI 工作平台（Android）
 
-钉钉生态风格的 AI 工作助手安卓客户端：**免密钥、免 Token、装完即用**。
+仿「悟空，AI工作平台」界面的安卓 AI 对话应用，安装即用，无需任何配置。
 
 ## 下载安装
-- APK：`release/wukong-ai-v1.2.1.apk`（v1 + v2 签名，Android 5.0+）
-- Release 下载页：https://github.com/src-1234/wukong-ai-app/releases
-- 直接下载后安装即可，无需注册、无需填写任何 API Key。
+前往 Releases 下载最新 `wukong-ai-v1.3.0.apk`，手机上允许「安装未知来源应用」后安装。
+包名 `com.wukong.aiwork`，Android 5.0+，v1+v2+v3 签名。
 
-## v1.2.1 更新
-- **修复 `Invalid model or alias` 报错**：移除了模型面板里遗留的「自定义模型 ID」输入框。该输入框会把用户填写的任意字符串当作模型名发给服务器，填错时服务端直接返回该英文错误且不再回答。
-- 发送请求时模型名固定为 `openai`（免密钥通道实际的 GPT-OSS 20B），不再读取本地缓存的自定义值。
-- 原生层兜底：服务端若仍判定模型名非法，自动改用内置模型重试，用户不会再看到此类英文报错。
-
-## v1.2.0 更新
-- **改成纯手机版布局**：应用内容固定 430px 宽，平板上居中显示、两侧留白，不再铺满整屏
-- 精选案例图片固定 168px 高，大屏上不再被放大
-- 弹层 / 登录面板同样限制手机宽度
-- 锁定竖屏，窗口背景改为中性灰，平板观感与手机一致
+## v1.3.0 更新
+- 对话主线路为 **GitHub Models**（GPT-4o mini / GPT-4o / DeepSeek R1），可连续多轮，不再有 45 秒等待
+- 主线路异常时自动回落 Pollinations 免密钥通道（约 45 秒 1 次）
+- 新建对话图标改为「气泡 + 加号」，与参考图一致
+- 设置内无 token 输入框；如需自建中转，可在「接口线路」填入 OpenAI 兼容中转地址
 
 ## 功能
-- **AI 问答**：流式打字机输出，标准 / 高级（推理加强）两档
-- **对话历史**：登录后按会话列表回溯，点开即跳回当时的问答界面
-- **手机版布局**：手机满屏，平板居中成手机宽度
-- **新建对话**：右上「脑子+」一键回到首页
-- **图片解读**：`+` 调系统相册，本机先做图像特征解析（主色 / 亮度 / 尺寸构图）再交给模型给建议
-- **模型切换**：`⚡` 打开模型面板查看当前模型（免密钥通道开放 GPT-OSS 20B，无需填任何 Key）
-- **登录**：邮箱 / 手机号（验证码倒计时）/ 钉钉扫码（App 内离线生成二维码）
-- **本地持久化**：会话存于手机本地，不上传
+- 首页：新对话、对话历史抽屉、标准/高级模式切换、模型切换、+ 读图、⚡ 换模型
+- 对话：用户绿色圆形「我」头像 + 绿底气泡；AI 小猴头像 + 白气泡；Markdown 渲染
+- 历史：会话可回看、可删除；未登录先弹登录页
+- 登录：邮箱 / 手机号（60s 验证码）/ 钉钉扫码（演示流程，二维码自动刷新）
 
-## 免密钥实现说明
-客户端直连公开免密钥模型通道 `https://text.pollinations.ai/openai`（OpenAI 兼容 SSE）。
-匿名免费额度为 **每 IP 每 45 秒 1 次**，触发限流时 App 会自动排队并在气泡里显示倒计时。
-若要无限额/更快，需要一把后端密钥或自建中转；把中转地址给我即可替换。
+## 中转（可选）
+`worker.js` 为 Cloudflare Worker 中转源码：真实密钥放 Worker 环境变量，App 只连中转地址。
+部署后在 App「设置 → 接口线路」填写 `https://<你的worker>.workers.dev/v1/chat/completions`。
 
 ## 技术栈
-Java + WebView 原生桥（`MainActivity.java`）：
-- 流式 SSE 解析 → `evaluateJavascript` 增量推给前端
-- ZXing 离线生成登录二维码
-- 相册选图 → 压缩 → 前端 canvas 取色分析
-- 返回键拦截，交给页面路由处理
+WebView 界面（HTML/CSS/JS）+ 原生网络层（HttpURLConnection，规避跨域）；
+构建：aapt2 + javac + d8 + apksigner（无 Gradle）。
 
-## 构建
-```bash
-# JDK 17 + Android SDK 34
-./gradlew assembleRelease
-```
-签名库不在仓库内（避免私钥外泄），正式发版请使用自己的 keystore。
-
-## 目录
-```
-app/src/main/java/com/wukong/ai/MainActivity.java   WebView 容器 + JS 桥
-app/src/main/assets/                                界面（index.html / app.css / app.js）
-app/src/main/res/                                   图标与主题
-```
+## 说明
+个人学习/试用 Demo，界面风格参考钉钉/阿里相关产品，与官方无任何关联。
