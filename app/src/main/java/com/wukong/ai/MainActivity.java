@@ -281,8 +281,9 @@ public class MainActivity extends Activity {
                         boolean anyDelta = false;
                         String lastErr = "";
                         int waitSeconds = 0;
+                        String useModel = (model == null || model.trim().isEmpty()) ? DEFAULT_MODEL : model.trim();
 
-                        for (int attempt = 0; attempt < 3; attempt++) {
+                        for (int attempt = 0; attempt < 4; attempt++) {
                             HttpURLConnection c = null;
                             try {
                                 if (waitSeconds > 0) {
@@ -290,7 +291,7 @@ public class MainActivity extends Activity {
                                     Thread.sleep((waitSeconds + 2L) * 1000L);
                                     callback("__aiWait", id, "0");
                                 }
-                                body.put("model", model);
+                                body.put("model", useModel);
                                 URL url = new URL(API_URL);
                                 c = (HttpURLConnection) url.openConnection();
                                 c.setRequestMethod("POST");
@@ -313,6 +314,14 @@ public class MainActivity extends Activity {
                                     lastErr = humanError(raw, code);
                                     running.remove(id);
                                     try { c.disconnect(); } catch (Throwable ignored) { }
+                                    // 模型名非法：自动回退到内置可用模型，用户无需自己改
+                                    if (code == 400 && raw != null
+                                            && raw.toLowerCase().contains("invalid model")
+                                            && !DEFAULT_MODEL.equals(useModel)) {
+                                        useModel = DEFAULT_MODEL;
+                                        lastErr = "";
+                                        continue;
+                                    }
                                     int w = parseRetryAfter(raw);
                                     if ((code == 402 || code == 429) && w > 0 && attempt < 2) {
                                         waitSeconds = w;

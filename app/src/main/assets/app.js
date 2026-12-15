@@ -264,7 +264,7 @@
         return { role: m.role, content: m.content };
       });
       HOST.chat(JSON.stringify({
-        id: streamId, model: state.model,
+        id: streamId, model: "openai",
         mode: state.mode, messages: history,
         image: image || "", imageNote: state.pendingImageNote || ""
       }));
@@ -651,13 +651,6 @@
 
     // 模型
     $("btnModel").addEventListener("click", function () { renderModels(); sheet("sheetModel"); });
-    $("btnCustomModel").addEventListener("click", function () {
-      var v = $("customModel").value.trim();
-      if (!v) return;
-      state.model = v; save(); updateHeader(); renderModels(); closeSheets();
-      toast("已切换模型：" + modelName(v));
-    });
-
     // 登录
     document.querySelectorAll(".login-tabs .tab").forEach(function (t) {
       t.addEventListener("click", function () { switchTab(t.dataset.tab); });
