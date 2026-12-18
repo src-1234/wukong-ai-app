@@ -1,6 +1,9 @@
 name: models-probe
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.probe-trigger']
 permissions:
   contents: read
   models: read
