@@ -8,30 +8,22 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: mask
-        run: echo "::add-mask::${{ github.token }}"
       - name: call-models
         env:
           TOK: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "===== 1. 目录接口 ====="
-          curl -sS -o /tmp/cat.json -w "HTTP %{http_code}\n" -H "Authorization: Bearer $TOK" https://models.github.ai/catalog/models
-          python3 - <<'EOF'
-import json
-try:
-    d=json.load(open('/tmp/cat.json'))
-    ids=[m.get('id') for m in d if isinstance(m,dict)]
-    print("模型总数:", len(ids))
-    for i in ids:
-        if any(k in i for k in ('4o','DeepSeek','gpt-4.1','Llama-3.3','Phi-4','o1','o3')): print("  ", i)
-except Exception as e:
-    print("解析失败", e, open('/tmp/cat.json').read()[:300])
-EOF
-          echo "===== 2. 推理接口 ====="
-          curl -sS -o /tmp/inf.json -w "HTTP %{http_code}\n" -X POST https://models.github.ai/inference/chat/completions             -H "Authorization: Bearer $TOK" -H "Content-Type: application/json"             -d '{"model":"openai/gpt-4o-mini","messages":[{"role":"user","content":"用一句话证明你是真的模型：说出你是什么模型"}],"max_tokens":60}'
-          head -c 600 /tmp/inf.json; echo
-          echo "===== 3. 连续两次（验证无限流） ====="
-          for i in 1 2; do
-            curl -sS -o /tmp/r$i.json -w "第$i次 HTTP %{http_code} 耗时 %{time_total}s\n" -X POST https://models.github.ai/inference/chat/completions               -H "Authorization: Bearer $TOK" -H "Content-Type: application/json"               -d "{\"model\":\"openai/gpt-4o-mini\",\"messages\":[{\"role\":\"user\",\"content\":\"回答第$i次：1+1=？\"}],\"max_tokens\":20}"
-            head -c 300 /tmp/r$i.json; echo
+          set -u
+          echo "===== 1. catalog ====="
+          code=$(curl -sS -o cat.json -w "%{http_code}" -H "Authorization: Bearer $TOK" https://models.github.ai/catalog/models)
+          echo "catalog HTTP $code"
+          python3 -c "import json;d=json.load(open('cat.json'));ids=[m['id'] for m in d];print('total',len(ids));print('\n'.join([i for i in ids if any(k in i for k in ('4o','DeepSeek','gpt-4.1','Llama-3.3','Phi-4','o1','o3'))]))"
+          echo "===== 2. inference ====="
+          code2=$(curl -sS -o inf.json -w "%{http_code}" -X POST https://models.github.ai/inference/chat/completions -H "Authorization: Bearer $TOK" -H "Content-Type: application/json" -d "{\"model\":\"openai/gpt-4o-mini\",\"messages\":[{\"role\":\"user\",\"content\":\"说一句话，并说明你是哪个模型\"}],\"max_tokens\":80}")
+          echo "inference HTTP $code2"
+          head -c 800 inf.json; echo
+          echo "===== 3. burst x3 ====="
+          for i in 1 2 3; do
+            c=$(curl -sS -o r$i.json -w "%{http_code} %{time_total}s" -X POST https://models.github.ai/inference/chat/completions -H "Authorization: Bearer $TOK" -H "Content-Type: application/json" -d "{\"model\":\"openai/gpt-4o-mini\",\"messages\":[{\"role\":\"user\",\"content\":\"回答第$i次：1+1=?\"}],\"max_tokens\":20}")
+            echo "turn$i HTTP $c"
+            head -c 200 r$i.json; echo
           done
