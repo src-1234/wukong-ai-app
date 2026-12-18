@@ -11,22 +11,27 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: call-models
+      - name: probe
         env:
           TOK: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -u
-          echo "===== 1. catalog ====="
-          code=$(curl -sS -o cat.json -w "%{http_code}" -H "Authorization: Bearer $TOK" https://models.github.ai/catalog/models)
-          echo "catalog HTTP $code"
-          python3 -c "import json;d=json.load(open('cat.json'));ids=[m['id'] for m in d];print('total',len(ids));print('\n'.join([i for i in ids if any(k in i for k in ('4o','DeepSeek','gpt-4.1','Llama-3.3','Phi-4','o1','o3'))]))"
-          echo "===== 2. inference ====="
-          code2=$(curl -sS -o inf.json -w "%{http_code}" -X POST https://models.github.ai/inference/chat/completions -H "Authorization: Bearer $TOK" -H "Content-Type: application/json" -d "{\"model\":\"openai/gpt-4o-mini\",\"messages\":[{\"role\":\"user\",\"content\":\"说一句话，并说明你是哪个模型\"}],\"max_tokens\":80}")
-          echo "inference HTTP $code2"
-          head -c 800 inf.json; echo
-          echo "===== 3. burst x3 ====="
+          echo "=== A. catalog 原始响应 ==="
+          curl -sS -D hdr1.txt -o cat.json -w "code=%{http_code} type=%{content_type} bytes=%{size_download}\n" -H "Authorization: Bearer $TOK" -H "Accept: application/vnd.github+json" https://models.github.ai/catalog/models || true
+          grep -i -E "^HTTP|content-type|x-" hdr1.txt | head -8 || true
+          echo "--- body 前 300 字节 ---"
+          head -c 300 cat.json; echo
+          echo "=== B. 推理接口 ==="
+          cat > req.json <<'JSON'
+          {"model":"openai/gpt-4o-mini","messages":[{"role":"user","content":"说一句话并说明你是哪个模型"}],"max_tokens":60}
+          JSON
+          curl -sS -D hdr2.txt -o inf.json -w "code=%{http_code} type=%{content_type} bytes=%{size_download}\n" -X POST https://models.github.ai/inference/chat/completions -H "Authorization: Bearer $TOK" -H "Content-Type: application/json" --data @req.json || true
+          grep -i -E "^HTTP|content-type" hdr2.txt | head -5 || true
+          echo "--- body 前 500 字节 ---"
+          head -c 500 inf.json; echo
+          echo "=== C. 连续 3 次 ==="
           for i in 1 2 3; do
-            c=$(curl -sS -o r$i.json -w "%{http_code} %{time_total}s" -X POST https://models.github.ai/inference/chat/completions -H "Authorization: Bearer $TOK" -H "Content-Type: application/json" -d "{\"model\":\"openai/gpt-4o-mini\",\"messages\":[{\"role\":\"user\",\"content\":\"回答第$i次：1+1=?\"}],\"max_tokens\":20}")
-            echo "turn$i HTTP $c"
-            head -c 200 r$i.json; echo
+            curl -sS -o r$i.json -w "turn$i code=%{http_code} t=%{time_total}s\n" -X POST https://models.github.ai/inference/chat/completions -H "Authorization: Bearer $TOK" -H "Content-Type: application/json" --data @req.json || true
           done
+          echo "=== D. DNS 与连通性 ==="
+          getent hosts models.github.ai || true
+          curl -sS -o /dev/null -w "root code=%{http_code}\n" https://models.github.ai/ || true
