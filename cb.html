@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>悟空 AI · 授权回调</title>
+<style>
+  :root{--bg:#F7F8FA;--card:#fff;--txt:#1A1A1A;--sub:#8A9099;--green:#07C160;--red:#FA5151}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+       background:var(--bg);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--txt)}
+  .card{width:min(92vw,420px);background:var(--card);border-radius:20px;padding:36px 26px 30px;
+        text-align:center;box-shadow:0 8px 30px rgba(20,25,40,.08)}
+  .ico{width:64px;height:64px;margin:0 auto 18px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+       font-size:32px;color:#fff;background:var(--green)}
+  .ico.bad{background:var(--red)}
+  h1{font-size:19px;margin:0 0 10px;font-weight:600}
+  p{font-size:14px;line-height:1.7;color:var(--sub);margin:0}
+  .code{margin-top:18px;padding:12px;border-radius:12px;background:#F2F4F7;font-family:ui-monospace,Menlo,monospace;
+        font-size:12px;color:#5B6270;word-break:break-all}
+  .hide{display:none}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="ico" id="ico">✓</div>
+  <h1 id="ttl">授权成功</h1>
+  <p id="msg">正在返回悟空 AI…</p>
+  <div class="code hide" id="detail"></div>
+</div>
+<script>
+(function(){
+  var q = new URLSearchParams(location.search);
+  var code = q.get('authCode') || q.get('code') || '';
+  var state = q.get('state') || '';
+  var err = q.get('error') || '';
+
+  var ico = document.getElementById('ico');
+  var ttl = document.getElementById('ttl');
+  var msg = document.getElementById('msg');
+  var detail = document.getElementById('detail');
+
+  if (err) {
+    ico.textContent = '!'; ico.classList.add('bad');
+    ttl.textContent = '授权未完成';
+    msg.textContent = '你取消或拒绝了授权，可以回到 App 重新发起登录。';
+    detail.textContent = decodeURIComponent(err); detail.classList.remove('hide');
+    return;
+  }
+
+  if (!code) {
+    ico.textContent = '…'; ico.classList.remove('bad');
+    ttl.textContent = '等待授权结果';
+    msg.textContent = '没有收到授权码。请回到悟空 AI 重新发起钉钉登录。';
+    return;
+  }
+
+  // 把授权码交回原生层（App 用 addJavascriptInterface 注入 Android 对象）
+  try {
+    if (window.Android && typeof window.Android.dingCallback === 'function') {
+      window.Android.dingCallback(code, state);
+    }
+  } catch (e) {}
+
+  // 同时用自定义 scheme 兜底，方便外部浏览器场景
+  try { location.replace('wukongai://dingtalk/callback?authCode=' + encodeURIComponent(code)); } catch (e) {}
+
+  msg.textContent = '授权码已送达，App 会自动完成登录。';
+  detail.textContent = 'code: ' + code.slice(0, 6) + '…' + code.slice(-4);
+  detail.classList.remove('hide');
+})();
+</script>
+</body>
+</html>
